@@ -3,11 +3,14 @@
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 from src.scenarios import build_all_scenarios
 from src.tactical_planner import (
     MockLLMClient,
+    OpenAICompatLLMClient,
     TacticalPlanner,
     build_tactical_prompt,
     extract_decision_json,
@@ -84,6 +87,31 @@ class TestTacticalPlanner(unittest.TestCase):
                 case.expectation.allowed_actions,
                 f"Failed {case.scene.scenario_id}: {entry}",
             )
+
+    def test_http_429_retries_and_succeeds(self) -> None:
+        class _FakeResp:
+            def __enter__(self) -> "_FakeResp":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                return json.dumps(
+                    {"choices": [{"message": {"content": '{"action":"idle","rationale":"ok"}'}}]}
+                ).encode("utf-8")
+
+        err_429 = urllib.error.HTTPError(
+            url="http://example.test", code=429, msg="Too Many Requests", hdrs=None, fp=None
+        )
+        client = OpenAICompatLLMClient(api_key="test", max_retries=2)
+        with patch("urllib.request.urlopen", side_effect=[err_429, _FakeResp()]) as mock_open, patch(
+            "time.sleep"
+        ) as mock_sleep:
+            out = client.complete("sys", "usr")
+        self.assertIn("idle", out)
+        self.assertEqual(mock_open.call_count, 2)
+        mock_sleep.assert_called_once()
 
 
 if __name__ == "__main__":

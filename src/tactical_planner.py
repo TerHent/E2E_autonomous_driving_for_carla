@@ -63,12 +63,14 @@ class OpenAICompatLLMClient:
         model: str = DEFAULT_MODEL,
         max_tokens: int = 512,
         timeout_s: float = 20.0,
+        max_retries: int = 3,
     ) -> None:
         self.api_key = api_key
         self.endpoint = f"{base_url.rstrip('/')}/chat/completions"
         self.model = model
         self.max_tokens = max_tokens
         self.timeout_s = timeout_s
+        self.max_retries = max_retries
 
     def complete(self, system_prompt: str, user_prompt: str) -> str:
         payload = {
@@ -80,19 +82,30 @@ class OpenAICompatLLMClient:
             "temperature": 0.0,
             "max_tokens": self.max_tokens,
         }
-        req = urllib.request.Request(
-            self.endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        msg = body["choices"][0]["message"]
-        return (msg.get("content") or "").strip()
+        body_bytes = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+        }
+        for attempt in range(self.max_retries + 1):
+            req = urllib.request.Request(
+                self.endpoint,
+                data=body_bytes,
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                msg = body["choices"][0]["message"]
+                return (msg.get("content") or "").strip()
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (429, 502, 503, 504) or attempt >= self.max_retries:
+                    raise
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                wait_s = float(retry_after) if retry_after and retry_after.isdigit() else min(1.0 * (2 ** attempt), 8.0)
+                time.sleep(wait_s)
+        raise RuntimeError("Unreachable retry loop exit")
 
 
 class MockLLMClient:
@@ -218,6 +231,12 @@ def main() -> int:
     parser.add_argument("--jsonl", type=Path, default=None, help="Recorded SceneState .jsonl path.")
     parser.add_argument("--frame", type=int, default=0, help="0-based frame index in --jsonl.")
     parser.add_argument("--log-out", type=Path, default=None, help="Optional DecisionLog .jsonl path.")
+    parser.add_argument(
+        "--delay-ms",
+        type=int,
+        default=250,
+        help="Delay between benchmark calls in ms to avoid 429 rate limits (default: 250).",
+    )
     args = parser.parse_args()
 
     if args.mock:
@@ -246,7 +265,10 @@ def main() -> int:
     if args.benchmark:
         passed = 0
         cases = build_all_scenarios()
-        for case in cases:
+        delay_s = 0.0 if args.mock else max(0.0, args.delay_ms / 1000.0)
+        for idx, case in enumerate(cases):
+            if idx > 0 and delay_s > 0.0:
+                time.sleep(delay_s)
             entry = planner.decide(case.scene)
             ok = entry.final_action in case.expectation.allowed_actions
             passed += int(ok)
