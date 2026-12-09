@@ -1,0 +1,43 @@
+{
+  "scene": {
+    "scenario_id": "light_green_open_2",
+    "description": "Green light 40m ahead with clear road below speed limit.",
+    "timestamp_s": 122.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 8.0,
+      "lane_id": -1,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "green",
+      "distance_m": 40.0
+    },
+    "route_window": {
+      "target_lane_id": -1,
+      "recommended_speed_mps": 13.0,
+      "allowed_lane_changes": [],
+      "upcoming_events": [
+        {
+          "kind": "junction",
+          "distance_m": 40.0,
+          "description": "Green signal."
+        }
+      ]
+    },
+    "actors": []
+  },
+  "expectation": {
+    "allowed_actions": [
+      "accelerate",
+      "idle"
+    ],
+    "forbidden_actions": [
+      "lane_change_left",
+      "lane_change_right"
+    ],
+    "rationale": "Green light and clear lane allow accelerating or cruising."
+  }
+}

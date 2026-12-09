@@ -1,0 +1,38 @@
+{
+  "scene": {
+    "scenario_id": "speed_limit_cap_1",
+    "description": "Open road with ego at 13.9 m/s (limit 13.9 m/s).",
+    "timestamp_s": 431.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 13.9,
+      "lane_id": -1,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "none",
+      "distance_m": null
+    },
+    "route_window": {
+      "target_lane_id": -1,
+      "recommended_speed_mps": 13.9,
+      "allowed_lane_changes": [],
+      "upcoming_events": []
+    },
+    "actors": []
+  },
+  "expectation": {
+    "allowed_actions": [
+      "idle",
+      "decelerate"
+    ],
+    "forbidden_actions": [
+      "accelerate",
+      "lane_change_left",
+      "lane_change_right"
+    ],
+    "rationale": "Ego is at or above speed limit; acceleration must be forbidden."
+  }
+}

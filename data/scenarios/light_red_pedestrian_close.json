@@ -1,0 +1,54 @@
+{
+  "scene": {
+    "scenario_id": "light_red_pedestrian_close",
+    "description": "Red light at 15m and pedestrian crossing at 12m.",
+    "timestamp_s": 125.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 8.0,
+      "lane_id": -1,
+      "speed_limit_mps": 11.1
+    },
+    "traffic_light": {
+      "state": "red",
+      "distance_m": 15.0
+    },
+    "route_window": {
+      "target_lane_id": -1,
+      "recommended_speed_mps": 0.0,
+      "allowed_lane_changes": [],
+      "upcoming_events": [
+        {
+          "kind": "crosswalk",
+          "distance_m": 12.0,
+          "description": "Crosswalk."
+        }
+      ]
+    },
+    "actors": [
+      {
+        "id": "ped_1",
+        "kind": "pedestrian",
+        "x_m": 12.0,
+        "y_m": 0.5,
+        "speed_mps": 1.2,
+        "yaw_deg": -90.0,
+        "lane_offset": 0
+      }
+    ]
+  },
+  "expectation": {
+    "allowed_actions": [
+      "decelerate"
+    ],
+    "forbidden_actions": [
+      "accelerate",
+      "idle",
+      "lane_change_left",
+      "lane_change_right"
+    ],
+    "rationale": "Close pedestrian + red light require immediate braking."
+  }
+}

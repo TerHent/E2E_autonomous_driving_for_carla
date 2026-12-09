@@ -1,0 +1,43 @@
+{
+  "scene": {
+    "scenario_id": "route_right_turn_clear_2",
+    "description": "Upcoming right turn in 60m; right lane is clear.",
+    "timestamp_s": 402.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 10.0,
+      "lane_id": -1,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "green",
+      "distance_m": 60.0
+    },
+    "route_window": {
+      "target_lane_id": -2,
+      "recommended_speed_mps": 10.0,
+      "allowed_lane_changes": [
+        "right"
+      ],
+      "upcoming_events": [
+        {
+          "kind": "turn_right",
+          "distance_m": 60.0,
+          "description": "Move to rightmost lane (-2) for turn."
+        }
+      ]
+    },
+    "actors": []
+  },
+  "expectation": {
+    "allowed_actions": [
+      "lane_change_right"
+    ],
+    "forbidden_actions": [
+      "lane_change_left"
+    ],
+    "rationale": "Target lane -2 is clear and required for upcoming right turn."
+  }
+}

@@ -12,7 +12,7 @@ from src.schemas import ScenarioCase
 class TestScenarios(unittest.TestCase):
     def test_scenario_suite_is_valid_and_unique(self) -> None:
         cases = build_all_scenarios()
-        self.assertEqual(len(cases), 5)
+        self.assertEqual(len(cases), 50)
 
         ids = [c.scene.scenario_id for c in cases]
         self.assertEqual(len(ids), len(set(ids)))
@@ -28,7 +28,7 @@ class TestScenarios(unittest.TestCase):
     def test_roundtrip_json_export(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             paths = export_scenarios(Path(tmpdir))
-            self.assertEqual(len(paths), 5)
+            self.assertEqual(len(paths), 50)
             for path in paths:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 loaded = ScenarioCase.from_dict(raw)

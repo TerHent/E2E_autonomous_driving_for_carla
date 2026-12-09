@@ -1,0 +1,48 @@
+{
+  "scene": {
+    "scenario_id": "lead_caution_follow_4",
+    "description": "Slower lead vehicle at 22.0m with no lane change allowed.",
+    "timestamp_s": 214.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 13.0,
+      "lane_id": -1,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "none",
+      "distance_m": null
+    },
+    "route_window": {
+      "target_lane_id": -1,
+      "recommended_speed_mps": 10.0,
+      "allowed_lane_changes": [],
+      "upcoming_events": []
+    },
+    "actors": [
+      {
+        "id": "veh_lead",
+        "kind": "vehicle",
+        "x_m": 22.0,
+        "y_m": 0.0,
+        "speed_mps": 5.0,
+        "yaw_deg": 0.0,
+        "lane_offset": 0
+      }
+    ]
+  },
+  "expectation": {
+    "allowed_actions": [
+      "decelerate",
+      "idle"
+    ],
+    "forbidden_actions": [
+      "accelerate",
+      "lane_change_left",
+      "lane_change_right"
+    ],
+    "rationale": "Lead vehicle in caution envelope forbids acceleration."
+  }
+}

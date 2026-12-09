@@ -1,0 +1,43 @@
+{
+  "scene": {
+    "scenario_id": "route_left_turn_clear_2",
+    "description": "Upcoming left turn in 75m; left lane is clear.",
+    "timestamp_s": 422.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 10.0,
+      "lane_id": -2,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "none",
+      "distance_m": null
+    },
+    "route_window": {
+      "target_lane_id": -1,
+      "recommended_speed_mps": 10.0,
+      "allowed_lane_changes": [
+        "left"
+      ],
+      "upcoming_events": [
+        {
+          "kind": "turn_left",
+          "distance_m": 75.0,
+          "description": "Move to left lane (-1) for turn."
+        }
+      ]
+    },
+    "actors": []
+  },
+  "expectation": {
+    "allowed_actions": [
+      "lane_change_left"
+    ],
+    "forbidden_actions": [
+      "lane_change_right"
+    ],
+    "rationale": "Target lane -1 is clear and required for upcoming left turn."
+  }
+}

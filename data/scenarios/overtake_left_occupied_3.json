@@ -1,0 +1,58 @@
+{
+  "scene": {
+    "scenario_id": "overtake_left_occupied_3",
+    "description": "Slow lead at 20m, but left lane occupied at x=5.0m.",
+    "timestamp_s": 313.0,
+    "ego": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0,
+      "speed_mps": 12.0,
+      "lane_id": -2,
+      "speed_limit_mps": 13.9
+    },
+    "traffic_light": {
+      "state": "none",
+      "distance_m": null
+    },
+    "route_window": {
+      "target_lane_id": -2,
+      "recommended_speed_mps": 13.0,
+      "allowed_lane_changes": [
+        "left"
+      ],
+      "upcoming_events": []
+    },
+    "actors": [
+      {
+        "id": "veh_slow",
+        "kind": "vehicle",
+        "x_m": 20.0,
+        "y_m": 0.0,
+        "speed_mps": 5.5,
+        "yaw_deg": 0.0,
+        "lane_offset": 0
+      },
+      {
+        "id": "veh_left_block",
+        "kind": "vehicle",
+        "x_m": 5.0,
+        "y_m": 3.5,
+        "speed_mps": 12.0,
+        "yaw_deg": 0.0,
+        "lane_offset": -1
+      }
+    ]
+  },
+  "expectation": {
+    "allowed_actions": [
+      "decelerate",
+      "idle"
+    ],
+    "forbidden_actions": [
+      "lane_change_left",
+      "accelerate"
+    ],
+    "rationale": "Adjacent left lane is occupied inside safety envelope."
+  }
+}
