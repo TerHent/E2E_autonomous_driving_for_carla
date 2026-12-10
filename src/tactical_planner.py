@@ -17,6 +17,7 @@ from typing import Any, Dict, Optional, Protocol
 from src.safety_verifier import VALID_ACTIONS, verify_decision
 from src.scenarios import build_all_scenarios
 from src.schemas import SceneState
+from src.skill_library import select_skills
 from src.tactical_tools import summarize_scene_tools
 
 DEFAULT_BASE_URL = "http://atknoll32.air.cit.tum.de:3000/inference"
@@ -142,8 +143,9 @@ class MockLLMClient:
 
 
 def build_tactical_prompt(scene: SceneState) -> str:
-    """Build compact JSON context combining SceneState, RouteWindow, and tool queries."""
+    """Build compact JSON context combining SceneState, RouteWindow, tools, and skills."""
     closest_actors = sorted(scene.actors, key=lambda a: abs(a.x_m))[:6]
+    tools = summarize_scene_tools(scene)
     payload = {
         "scenario_id": scene.scenario_id,
         "ego": asdict(scene.ego),
@@ -153,7 +155,8 @@ def build_tactical_prompt(scene: SceneState) -> str:
             "allowed_lane_changes": scene.route_window.allowed_lane_changes,
             "upcoming_events": [asdict(ev) for ev in scene.route_window.upcoming_events],
         },
-        "tools": summarize_scene_tools(scene),
+        "tools": tools,
+        "active_skills": select_skills(scene, tools),
         "nearby_actors": [asdict(a) for a in closest_actors],
     }
     return json.dumps(payload, indent=2)
