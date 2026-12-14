@@ -74,6 +74,25 @@ class OpenAICompatLLMClient:
         self.timeout_s = timeout_s
         self.max_retries = max_retries
 
+    @classmethod
+    def for_live_driving(
+        cls,
+        api_key: str,
+        base_url: str = DEFAULT_BASE_URL,
+        model: str = "google/gemma-4-31B-it",
+        timeout_s: float = 2.0,
+        max_tokens: int = 256,
+    ) -> OpenAICompatLLMClient:
+        """Non-blocking preset for Ylan's 20 Hz closed-loop runner (no retry stalls)."""
+        return cls(
+            api_key=api_key,
+            base_url=base_url,
+            model=model,
+            max_tokens=max_tokens,
+            timeout_s=timeout_s,
+            max_retries=0,
+        )
+
     def complete(self, system_prompt: str, user_prompt: str) -> str:
         payload = {
             "model": self.model,
@@ -115,9 +134,15 @@ class MockLLMClient:
 
     def complete(self, system_prompt: str, user_prompt: str) -> str:
         data = json.loads(user_prompt)
-        tools = data["tools"]
+        tools = data.get("tools")
         rw = data["route_window"]
         ego = data["ego"]
+
+        if tools is None:
+            # Raw-prompt fallback (no precomputed TTC/lane tools): mimics weaker raw-LLM baseline.
+            action = "idle" if ego["speed_mps"] >= ego["speed_limit_mps"] else "accelerate"
+            return json.dumps({"action": action, "rationale": "Raw baseline without tactical tools."})
+
         ttc = tools["ttc_ego_lane"]["ttc_s"]
         gap = tools["ttc_ego_lane"]["gap_m"]
 
@@ -148,6 +173,8 @@ def build_tactical_prompt(
     memory: Optional[ExperienceMemory] = None,
     memory_k: int = 2,
     memory_min_score: float = 0.50,
+    include_tools: bool = True,
+    include_skills: bool = True,
 ) -> str:
     """Build compact JSON context combining SceneState, RouteWindow, tools, skills, and memory."""
     closest_actors = sorted(scene.actors, key=lambda a: abs(a.x_m))[:6]
@@ -155,16 +182,19 @@ def build_tactical_prompt(
     payload: Dict[str, Any] = {
         "scenario_id": scene.scenario_id,
         "ego": asdict(scene.ego),
+        "traffic_light_raw": asdict(scene.traffic_light),
         "route_window": {
             "target_lane_id": scene.route_window.target_lane_id,
             "recommended_speed_mps": scene.route_window.recommended_speed_mps,
             "allowed_lane_changes": scene.route_window.allowed_lane_changes,
             "upcoming_events": [asdict(ev) for ev in scene.route_window.upcoming_events],
         },
-        "tools": tools,
-        "active_skills": select_skills(scene, tools),
         "nearby_actors": [asdict(a) for a in closest_actors],
     }
+    if include_tools:
+        payload["tools"] = tools
+    if include_skills:
+        payload["active_skills"] = select_skills(scene, tools)
     if memory is not None:
         payload["working_memory"] = memory.get_working_memory()
         payload["recalled_experiences"] = memory.retrieve(
@@ -209,6 +239,8 @@ class TacticalPlanner:
         memory_k: int = 2,
         memory_min_score: float = 0.50,
         record_to_memory: bool = False,
+        include_tools: bool = True,
+        include_skills: bool = True,
     ) -> None:
         self.llm_client = llm_client
         self.model_name = model_name
@@ -217,6 +249,8 @@ class TacticalPlanner:
         self.memory_k = memory_k
         self.memory_min_score = memory_min_score
         self.record_to_memory = record_to_memory
+        self.include_tools = include_tools
+        self.include_skills = include_skills
 
     def decide(self, scene: SceneState) -> DecisionLogEntry:
         user_prompt = build_tactical_prompt(
@@ -224,6 +258,8 @@ class TacticalPlanner:
             memory=self.memory,
             memory_k=self.memory_k,
             memory_min_score=self.memory_min_score,
+            include_tools=self.include_tools,
+            include_skills=self.include_skills,
         )
         t0 = time.perf_counter()
         try:
@@ -276,6 +312,11 @@ def main() -> int:
         default=250,
         help="Delay between benchmark calls in ms to avoid 429 rate limits (default: 250).",
     )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Use tight live-driving timeout (2.0s, max_retries=0) instead of retry backoff.",
+    )
     args = parser.parse_args()
 
     if args.mock:
@@ -286,11 +327,18 @@ def main() -> int:
         if not api_key:
             print("Error: set CHAIR_LLM_API_KEY or pass --mock.", file=sys.stderr)
             return 1
-        client = OpenAICompatLLMClient(
-            api_key=api_key,
-            base_url=args.base_url,
-            model=args.model,
-        )
+        if args.live:
+            client = OpenAICompatLLMClient.for_live_driving(
+                api_key=api_key,
+                base_url=args.base_url,
+                model=args.model,
+            )
+        else:
+            client = OpenAICompatLLMClient(
+                api_key=api_key,
+                base_url=args.base_url,
+                model=args.model,
+            )
         model_label = args.model
 
     planner = TacticalPlanner(client, model_name=model_label, log_path=args.log_out)
