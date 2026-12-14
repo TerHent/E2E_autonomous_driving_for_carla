@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Protocol
 
-from src.memory_manager import ExperienceMemory
+from src.memory_manager import ExperienceMemory, is_notable_scene
 from src.safety_verifier import VALID_ACTIONS, verify_decision
 from src.scenarios import build_all_scenarios
 from src.schemas import SceneState
@@ -147,6 +147,7 @@ def build_tactical_prompt(
     scene: SceneState,
     memory: Optional[ExperienceMemory] = None,
     memory_k: int = 2,
+    memory_min_score: float = 0.50,
 ) -> str:
     """Build compact JSON context combining SceneState, RouteWindow, tools, skills, and memory."""
     closest_actors = sorted(scene.actors, key=lambda a: abs(a.x_m))[:6]
@@ -171,6 +172,7 @@ def build_tactical_prompt(
             k=memory_k,
             tools_summary=tools,
             exclude_scenario_id=scene.scenario_id,
+            min_score=memory_min_score,
         )
     return json.dumps(payload, indent=2)
 
@@ -205,6 +207,7 @@ class TacticalPlanner:
         log_path: Optional[Path] = None,
         memory: Optional[ExperienceMemory] = None,
         memory_k: int = 2,
+        memory_min_score: float = 0.50,
         record_to_memory: bool = False,
     ) -> None:
         self.llm_client = llm_client
@@ -212,11 +215,15 @@ class TacticalPlanner:
         self.log_path = log_path
         self.memory = memory
         self.memory_k = memory_k
+        self.memory_min_score = memory_min_score
         self.record_to_memory = record_to_memory
 
     def decide(self, scene: SceneState) -> DecisionLogEntry:
         user_prompt = build_tactical_prompt(
-            scene, memory=self.memory, memory_k=self.memory_k
+            scene,
+            memory=self.memory,
+            memory_k=self.memory_k,
+            memory_min_score=self.memory_min_score,
         )
         t0 = time.perf_counter()
         try:
@@ -230,7 +237,11 @@ class TacticalPlanner:
         verdict = verify_decision(scene, proposed_action)
         if self.memory is not None:
             self.memory.update_intention(verdict.final_action, scene)
-            if self.record_to_memory and verdict.allowed:
+            if (
+                self.record_to_memory
+                and verdict.allowed
+                and is_notable_scene(scene, safety_allowed=True)
+            ):
                 self.memory.add_experience(scene, verdict.final_action, rationale)
         entry = DecisionLogEntry(
             scenario_id=scene.scenario_id,

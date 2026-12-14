@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.memory_manager import DrivingContextState, ExperienceMemory
+from src.memory_manager import DrivingContextState, ExperienceMemory, is_notable_scene
 from src.scenarios import build_all_scenarios
 from src.tactical_planner import MockLLMClient, TacticalPlanner, build_tactical_prompt
 
@@ -87,7 +87,38 @@ class TestMemoryManager(unittest.TestCase):
         entry = planner.decide(self.by_id["overtake_left_clear_1"])
         self.assertEqual(entry.final_action, "lane_change_left")
         self.assertEqual(mem.state.active_intention, "executing_lane_change_left")
+        # Near-duplicate overtake is deduplicated; distinct merge is recorded.
+        self.assertEqual(len(mem.entries), 1)
+        planner.decide(self.by_id["upcoming_right_turn_merge"])
         self.assertEqual(len(mem.entries), 2)
+
+    def test_deduplication_and_min_score_prevent_memory_bloat_and_bias(self) -> None:
+        mem = ExperienceMemory()
+        first = mem.add_experience(
+            self.by_id["red_light_stop"], "decelerate", "Red light stop."
+        )
+        dup = mem.add_experience(
+            self.by_id["red_light_stop"], "decelerate", "Red light stop again."
+        )
+        self.assertIsNotNone(first)
+        self.assertIsNone(dup)
+        self.assertEqual(len(mem.entries), 1)
+
+        # Unrelated clear right-turn merge should NOT recall red_light_stop at min_score=0.50
+        prompt = json.loads(
+            build_tactical_prompt(
+                self.by_id["upcoming_right_turn_merge"],
+                memory=mem,
+                memory_k=2,
+                memory_min_score=0.50,
+            )
+        )
+        self.assertEqual(prompt["recalled_experiences"], [])
+
+    def test_is_notable_scene_skips_routine_cruising(self) -> None:
+        self.assertTrue(is_notable_scene(self.by_id["red_light_stop"]))
+        self.assertTrue(is_notable_scene(self.by_id["emergency_pedestrian_crossing"]))
+        self.assertFalse(is_notable_scene(self.by_id["lead_safe_follow_4"]))
 
 
 if __name__ == "__main__":

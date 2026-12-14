@@ -144,6 +144,33 @@ def hybrid_similarity(
     return round(0.55 * jaccard + 0.45 * kin_sim, 4)
 
 
+def is_notable_scene(
+    scene: SceneState,
+    safety_allowed: bool = True,
+    tools_summary: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Return True when a scene is an edge case or maneuver worth storing in memory."""
+    if not safety_allowed:
+        return True
+    tools = tools_summary if tools_summary is not None else summarize_scene_tools(scene)
+    ttc_info = tools["ttc_ego_lane"]
+    tl_info = tools["traffic_light"]
+    gap = ttc_info["gap_m"]
+    ttc_s = ttc_info["ttc_s"]
+
+    if tl_info["must_stop"]:
+        return True
+    if (ttc_s is not None and math.isfinite(ttc_s) and ttc_s < 3.0) or (
+        gap is not None and gap < 22.0
+    ):
+        return True
+    if scene.route_window.target_lane_id != scene.ego.lane_id:
+        return True
+    if any(a.kind in ("pedestrian", "cyclist") and -5.0 <= a.x_m <= 30.0 for a in scene.actors):
+        return True
+    return False
+
+
 class ExperienceMemory:
     """Stores and retrieves past driving experiences plus active driving state."""
 
@@ -174,8 +201,19 @@ class ExperienceMemory:
         rationale: str,
         lesson: Optional[str] = None,
         tools_summary: Optional[Dict[str, Any]] = None,
-    ) -> MemoryEntry:
+        deduplicate: bool = True,
+        dedup_threshold: float = 0.92,
+    ) -> Optional[MemoryEntry]:
         tags, kinematics, summary = extract_memory_signature(scene, tools_summary)
+        if deduplicate:
+            for existing in self.entries:
+                if existing.action != action:
+                    continue
+                if lesson and existing.lesson != lesson:
+                    continue
+                if self.scorer(tags, kinematics, existing) >= dedup_threshold:
+                    return None
+
         entry = MemoryEntry(
             entry_id=f"mem_{len(self.entries) + 1:04d}",
             scenario_id=scene.scenario_id,
